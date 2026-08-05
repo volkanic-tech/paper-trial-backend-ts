@@ -30,7 +30,6 @@ export const listUsersQuerySchema = listQuerySchema.extend({
 });
 
 export const changeUserActiveStatusSchema = z.object({
-    email: z.string().email('Invalid email address'),
     isActive: z.boolean()
 });
 

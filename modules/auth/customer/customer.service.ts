@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
+import { Prisma } from '../../../generated/prisma/client';
 import { UnauthorizedError } from "../../common/error";
 import { CustomerRepository } from "./customer.repository";
-import { ChangeUserActiveStatusInput, CreateUserInput, ListUsersQueryInput, LoginUserSchemaInput, UpdateUserInput } from "./customer.schema";
+import { CreateUserInput, ListUsersQueryInput, LoginUserSchemaInput, UpdateUserInput } from "./customer.schema";
 import { JwtService } from '../../../utils/jwt.service';
 import { CustomerPolicyService } from './customer-policy.service';
 
@@ -68,14 +69,10 @@ export class CustomerService {
         return await this.customerRepository.findSafeById(customerId);
     }
 
-    changeActiveStatus = async (input: ChangeUserActiveStatusInput) => {
-        const customer = await this.customerPolicyService.assertCustomerExistsByEmail(input.email);
+    changeActiveStatus = async (customerId: number, isActive: boolean) => {
+        await this.customerPolicyService.assertCustomerExists(customerId);
 
-        if (!customer) {
-            throw new UnauthorizedError(`Customer with email ${input.email} not found`);
-        }
-
-        return await this.customerRepository.changeActiveStatus(customer.id, input.isActive);
+        return await this.customerRepository.changeActiveStatus(customerId, isActive);
     }
 
     updateCustomerProfile = async (customerId: number, data: UpdateUserInput) => {
@@ -96,7 +93,41 @@ export class CustomerService {
     }
 
     listCustomers = async (query: ListUsersQueryInput) => {
-        return await this.customerRepository.listAll(query);
+        const skip = (query.page - 1) * query.limit;
+        const where: Prisma.UserWhereInput = {};
+
+        if (query.search) {
+            where.OR = [
+                { firstName: { contains: query.search } },
+                { lastName: { contains: query.search } },
+                { email: { contains: query.search } },
+                { phone: { contains: query.search } }
+            ];
+        }
+
+        if (query.isActive !== undefined) {
+            where.isActive = query.isActive === 'true';
+        }
+
+        if (query.isInternal !== undefined) {
+            where.isInternal = query.isInternal === 'true';
+        }
+
+        const totalCount = await this.customerRepository.count(where);
+        const customers = await this.customerRepository.findMany(where, skip, query.limit);
+        const totalPages = Math.ceil(totalCount / query.limit);
+
+        return {
+            customers,
+            pagination: {
+                currentPage: query.page,
+                totalPages,
+                totalCount,
+                limit: query.limit,
+                hasNextPage: query.page < totalPages,
+                hasPreviousPage: query.page > 1
+            }
+        };
     }
 
     getCustomerById = async (customerId: number) => {
