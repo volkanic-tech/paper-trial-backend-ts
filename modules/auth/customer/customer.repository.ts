@@ -1,7 +1,6 @@
 import prisma from "../../../config/prisma";
 import { Prisma } from "../../../generated/prisma/client";
 import { UserCreateInput, UserUpdateInput } from "../../../generated/prisma/models";
-import { ListUsersQueryInput } from "./customer.schema";
 
 export const safeCustomerSelect = {
     id: true,
@@ -39,7 +38,11 @@ export class CustomerRepository {
     }
 
     changeActiveStatus = (id: number, isActive: boolean) => {
-        return prisma.user.update({ where: { id }, data: { isActive } });
+        return prisma.user.update({
+            where: { id },
+            data: { isActive },
+            select: safeCustomerSelect
+        });
     }
 
     findSafeById = (id: number) => {
@@ -49,26 +52,18 @@ export class CustomerRepository {
         });
     }
 
-    listAll = (query: ListUsersQueryInput) => {
-        const isActive = query.isActive === 'true' ? true : query.isActive === 'false' ? false : undefined;
-        const isInternal = query.isInternal === 'true' ? true : query.isInternal === 'false' ? false : undefined;
-
+    findMany = (where: Prisma.UserWhereInput, skip: number, take: number) => {
         return prisma.user.findMany({
-            where: {
-                isActive,
-                isInternal
-            },
-            orderBy: {
-                [query.sortBy]: query.sortOrder,
-            },
-            skip: (query.page - 1) * query.limit,
-            take: query.limit,
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip,
+            take,
             select: safeCustomerSelect
         });
     }
 
-    count = (query: Prisma.UserCountArgs) => {
-        return prisma.user.count(query);
+    count = (where: Prisma.UserWhereInput) => {
+        return prisma.user.count({ where });
     }
 
 }

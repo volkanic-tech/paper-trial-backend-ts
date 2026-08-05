@@ -29,7 +29,7 @@ router.route('/me')
 router.route('/list')
     .get(adminAuthMiddleware('admin'), userAuthController.listCustomers);
 
-router.route('/active-status')
+router.route('/:customerId/active-status')
     .patch(adminAuthMiddleware('admin'), userAuthController.changeActiveStatus);
 
 export default router;

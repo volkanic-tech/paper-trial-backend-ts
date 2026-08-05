@@ -63,10 +63,10 @@ export class CustomerAuthController {
     listCustomers = async (req: AuthenticatedUserRequest, res: Response) => {
         try {
             const input = listUsersQuerySchema.parse(req.query);
-            const customers = await this.customerService.listCustomers(input);
+            const { customers, pagination } = await this.customerService.listCustomers(input);
             res.json({
                 message: 'Customers retrieved successfully',
-                data: { customers }
+                data: { customers, pagination }
             });
         } catch (err) {
             handleError(err, res, 'List customers error:');
@@ -75,8 +75,9 @@ export class CustomerAuthController {
 
     changeActiveStatus = async (req: AuthenticatedUserRequest, res: Response) => {
         try {
+            const customerId = Number(req.params.customerId);
             const input = changeUserActiveStatusSchema.parse(req.body);
-            const customer = await this.customerService.changeActiveStatus(input);
+            const customer = await this.customerService.changeActiveStatus(customerId, input.isActive);
             res.json({
                 message: `Customer account ${customer.isActive ? 'activated' : 'deactivated'} successfully`,
                 data: { customer }
